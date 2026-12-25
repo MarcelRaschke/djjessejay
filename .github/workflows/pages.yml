@@ -101,7 +101,7 @@ jobs:
           python .github/ivdj-v7/vendor.py --fetch --out _site/ivdj-v7/vendor
           python .github/ivdj-v7/vendor.py --verify --out _site/ivdj-v7/vendor
 
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
 
       - uses: actions/upload-pages-artifact@v5
         with:
