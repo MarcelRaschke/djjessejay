@@ -5,7 +5,7 @@ const types = Object.freeze({
   mp3: ['libmp3lame', 'audio/mpeg', 'mp3'],
   aiff: ['pcm_s24be', 'audio/aiff', 'aiff'],
   aac: ['aac', 'audio/aac', 'aac'],
-  opus: ['libopus', 'audio/ogg', 'opus']
+  opus: ['opus', 'audio/ogg', 'opus']
 });
 
 export function pcmWav(buffer) {
@@ -51,7 +51,8 @@ export async function encodeAudioBuffer(buffer, format, bitrate = 320) {
       if (!Number.isInteger(kbps) || kbps<32 || kbps>320) throw new Error('Ungültige Bitrate.');
       args.push('-b:a',kbps+'k');
     }
-    if (format==='opus') args.push('-f','ogg');
+    // Pinned core's libopus stereo encoder traps; native Opus is tested below.
+    if (format==='opus') args.push('-strict','experimental','-f','ogg');
     if (await ffmpeg.exec([...args,'output.'+ext],120000) !== 0) throw new Error('FFmpeg konnte das Format nicht encodieren.');
     const bytes=await ffmpeg.readFile('output.'+ext);
     if (!(bytes instanceof Uint8Array) || !bytes.length) throw new Error('Encoder-Ausgabe leer.');
