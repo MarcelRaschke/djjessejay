@@ -21,7 +21,9 @@ Default-Branch.
 
 ## Branch-Schema
 
-Default-Branch: `main`. Feature-Branches nach dem Schema `<typ>/<kurzbeschreibung>`:
+Ziel-Default-Branch: `main`. Die Umstellung vom bestehenden Sonderzeichen-Branch benötigt
+einen Vergleich aller Commits, Required Checks, Pages-Trigger und Dependabot. Keinen
+Branch löschen oder erzwungen umstellen. Feature-Branches nach dem Schema `<typ>/<kurzbeschreibung>`:
 
 - `feat/…` — neue Funktionen und Phasen-Arbeit
 - `fix/…` — Fehlerbehebungen

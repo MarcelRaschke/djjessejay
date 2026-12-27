@@ -3,11 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net 'sha256-2ykHBca93PYAupFAN44x+CH+WmDcLHN2rXmXyeDST7s=' 'sha256-a+Q/4PcnLiJ0KsuFvmMJF7oVigocOSyhdwl/5Ly73eQ='; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https://api.anthropic.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-EVv1ORugPJdiPj74RlQuuuOtC74FQFK00NbWsp6O30s=' 'sha256-a+Q/4PcnLiJ0KsuFvmMJF7oVigocOSyhdwl/5Ly73eQ='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>iVDJ v7+ — Blue Dimension Studio</title>
 <link rel="icon" type="image/png" href="../ivdj-v6/assets/djjj-favicon.png">
 <style>
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Outfit:wght@300;400;600;800;900&display=swap');
 
 :root {
   --bg-primary: #06080d;
@@ -1711,7 +1710,7 @@ const features = [
     "tag": "TEILWEISE",
     "status": "alpha",
     "color": "cyan",
-    "desc": "Vorlagen erzeugen Drum-Patterns. Der separate Prompt-Modus benötigt einen Claude-API-Schlüssel.",
+    "desc": "Vorlagen erzeugen Drum-Patterns. Der Prompt-Modus benötigt den geschützten serverseitigen KI-Dienst.",
     "details": {
       "Prüfung": "Four-on-Floor und Breakbeat im Sequencer geprüft. Der externe Prompt-Dienst bleibt ungeprüft."
     }
@@ -1941,7 +1940,7 @@ let conflictLog = [];
 let currentUserId = null;
 
 // Phase 8: AI Pattern Generation, Effects Chain, MIDI
-let anthropicApiKey = null;
+
 let lastAIPrompt = null;
 let effectsChain = {
   compressor: { enabled: false, threshold: -24, ratio: 4 },
@@ -3279,135 +3278,10 @@ function calculateLUFS(buffer) {
 // Phase 30.2: Encode to WAV (built-in)
 
 
-// Phase 30.2: MP3 encoding (WASM with fallback)
-async function encodeMP3(buffer, bitrate = 320) {
-  try {
-    if (!window.lamejs) {
-      const script = document.createElement('script');
-      script.src = 'https://cdn.jsdelivr.net/npm/lamejs@1.2.0/lame.min.js';
-      await new Promise((resolve, reject) => {
-        script.onload = resolve;
-        script.onerror = reject;
-        document.head.appendChild(script);
-      });
-    }
-
-    const encoder = new window.lamejs.Mp3Encoder(buffer.numberOfChannels, buffer.sampleRate, bitrate);
-    const samples = [];
-    for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
-      samples.push(Array.from(buffer.getChannelData(ch)));
-    }
-
-    const mp3Data = [];
-    const sampleBlockSize = 1152;
-    for (let i = 0; i < buffer.length; i += sampleBlockSize) {
-      const left = samples[0].slice(i, i + sampleBlockSize);
-      const right = samples.length > 1 ? samples[1].slice(i, i + sampleBlockSize) : left;
-      const mp3buf = encoder.encodeBuffer(left, right);
-      if (mp3buf.length > 0) mp3Data.push(mp3buf);
-    }
-    mp3Data.push(encoder.flush());
-
-    return new Blob(mp3Data, { type: 'audio/mpeg' });
-  } catch (e) {
-    console.warn('MP3 encoding failed, returning WAV fallback:', e);
-    return encodeWAV(buffer);
-  }
-}
-
-// Phase 30.2: AIFF encoding
-async function encodeAIFF(buffer) {
-  const wav = encodeWAV(buffer);
-  const wavBuffer = await wav.arrayBuffer();
-  const view = new DataView(wavBuffer);
-
-  const aiffBuffer = new ArrayBuffer(wavBuffer.byteLength);
-  const aiffView = new DataView(aiffBuffer);
-
-  const writeString = (offset, string) => {
-    for (let i = 0; i < string.length; i++) {
-      aiffView.setUint8(offset + i, string.charCodeAt(i));
-    }
-  };
-
-  writeString(0, 'FORM');
-  aiffView.setUint32(4, aiffBuffer.byteLength - 8, false);
-  writeString(8, 'AIFF');
-
-  for (let i = 12; i < wavBuffer.byteLength; i++) {
-    aiffView.setUint8(i, view.getUint8(i));
-  }
-
-  return new Blob([aiffBuffer], { type: 'audio/aiff' });
-}
-
-// Phase 30.2: Opus encoding (WASM fallback)
-async function encodeOpus(buffer) {
-  try {
-    if (!window.OpusEncoder) {
-      const script = document.createElement('script');
-      script.src = 'https://cdn.jsdelivr.net/npm/opus-wasm@0.1.0/dist/opus.min.js';
-      await new Promise((resolve, reject) => {
-        script.onload = resolve;
-        script.onerror = reject;
-        document.head.appendChild(script);
-      });
-    }
-
-    const encoder = new window.OpusEncoder(buffer.sampleRate, buffer.numberOfChannels);
-    const samples = [];
-    for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
-      samples.push(Array.from(buffer.getChannelData(ch)));
-    }
-
-    const opusData = [];
-    const frameSize = 960;
-    for (let i = 0; i < buffer.length; i += frameSize) {
-      const frame = [];
-      for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
-        frame.push(samples[ch].slice(i, i + frameSize));
-      }
-      const encoded = encoder.encode(frame);
-      if (encoded) opusData.push(encoded);
-    }
-
-    return new Blob(opusData, { type: 'audio/opus' });
-  } catch (e) {
-    console.warn('Opus encoding failed, returning WAV fallback:', e);
-    return encodeWAV(buffer);
-  }
-}
-
-// Phase 30.2: AAC encoding (fallback)
-async function encodeAAC(buffer) {
-  try {
-    console.warn('AAC encoding not yet implemented in browser, using WAV fallback');
-    return encodeWAV(buffer);
-  } catch (e) {
-    return encodeWAV(buffer);
-  }
-}
-
-// Phase 30.2: Main format dispatcher
-async function encodeToFormat(buffer, format, bitrate, metadata) {
-  try {
-    switch (format) {
-      case 'mp3':
-        return encodeMP3(buffer, bitrate || 320);
-      case 'aiff':
-        return encodeAIFF(buffer);
-      case 'aac':
-        return encodeAAC(buffer);
-      case 'opus':
-        return encodeOpus(buffer);
-      case 'wav':
-      default:
-        return Promise.resolve(encodeWAV(buffer));
-    }
-  } catch (e) {
-    console.error('Encoding error:', e);
-    return Promise.resolve(encodeWAV(buffer));
-  }
+// Phase 59: Self-hosted, pinned encoder. No CDN fallback or mislabeled files.
+async function encodeToFormat(buffer, format, bitrate) {
+  const { encodeAudioBuffer } = await import('./ffmpeg-export.mjs');
+  return encodeAudioBuffer(buffer, format, bitrate);
 }
 
 // Phase 30.2: Embed metadata
@@ -8394,12 +8268,17 @@ function loadPattern(name, density = 0.6, humanize = 0) {
 }
 
 // === PHASE 8: AI PATTERN GENERATION ===
+try { localStorage.removeItem('anthropicApiKey'); } catch { /* storage may be unavailable */ }
+function aiProxyAvailable() {
+  return location.protocol === 'https:' && location.hostname === 'djjessejay.ch';
+}
+
 async function generatePatternFromPrompt() {
   const prompt = document.getElementById('aiPrompt').value;
   const statusEl = document.getElementById('aiStatus');
 
-  if (!anthropicApiKey) {
-    statusEl.textContent = 'Für Prompts ist ein Claude-API-Schlüssel erforderlich.';
+  if (!aiProxyAvailable()) {
+    statusEl.textContent = 'Der geschützte KI-Dienst ist in dieser Demo nicht verfügbar.';
     statusEl.style.display = 'inline';
     setTimeout(() => statusEl.style.display = 'none', 3000);
     return;
@@ -8416,10 +8295,11 @@ async function generatePatternFromPrompt() {
   updateAIStatus('generating', '⏳ Generating...');
 
   try {
-    const response = await fetch('https://api.anthropic.com/v1/messages', {
+    const response = await fetch('/api/ai/messages', {
       method: 'POST',
+      credentials: 'same-origin',
+      redirect: 'error',
       headers: {
-        'x-api-key': anthropicApiKey,
         'content-type': 'application/json'
       },
       body: JSON.stringify({
@@ -9580,11 +9460,6 @@ initDB().then(() => {
     });
   }
 
-  // Load Claude API key from localStorage if available
-  const savedClaudeKey = localStorage.getItem('anthropicApiKey');
-  if (savedClaudeKey) {
-    anthropicApiKey = savedClaudeKey;
-  }
 }).catch(err => console.log('Pattern library unavailable:', err));
 
 // === CLOUD SYNC SETTINGS MANAGEMENT ===
@@ -9595,13 +9470,11 @@ function showCloudSyncSettings() {
   const apiKeyInput = document.getElementById('firebaseApiKey');
   const projectIdInput = document.getElementById('firebaseProjectId');
   const authDomainInput = document.getElementById('firebaseAuthDomain');
-  const claudeKeyInput = document.getElementById('anthropicApiKeyInput');
 
   // Load saved values
   apiKeyInput.value = localStorage.getItem('firebaseApiKey') || '';
   projectIdInput.value = localStorage.getItem('firebaseProjectId') || '';
   authDomainInput.value = localStorage.getItem('firebaseAuthDomain') || '';
-  claudeKeyInput.value = anthropicApiKey || '';
 
   modal.style.display = 'flex';
 }
@@ -9614,15 +9487,10 @@ function closeCloudSyncModal() {
   const apiKeyInput = document.getElementById('firebaseApiKey');
   const projectIdInput = document.getElementById('firebaseProjectId');
   const authDomainInput = document.getElementById('firebaseAuthDomain');
-  const claudeKeyInput = document.getElementById('anthropicApiKeyInput');
 
   if (apiKeyInput.value) localStorage.setItem('firebaseApiKey', apiKeyInput.value);
   if (projectIdInput.value) localStorage.setItem('firebaseProjectId', projectIdInput.value);
   if (authDomainInput.value) localStorage.setItem('firebaseAuthDomain', authDomainInput.value);
-  if (claudeKeyInput.value) {
-    anthropicApiKey = claudeKeyInput.value;
-    localStorage.setItem('anthropicApiKey', claudeKeyInput.value);
-  }
 }
 
 function testCloudConnection() {
@@ -9642,12 +9510,10 @@ function clearCloudCredentials() {
   firebaseDb = null;
   firebaseAuth = null;
   syncEnabled = false;
-  anthropicApiKey = null;
 
   document.getElementById('firebaseApiKey').value = '';
   document.getElementById('firebaseProjectId').value = '';
   document.getElementById('firebaseAuthDomain').value = '';
-  document.getElementById('anthropicApiKeyInput').value = '';
 
   alert('Credentials cleared. Cloud Sync disabled.');
   closeCloudSyncModal();
@@ -9695,8 +9561,8 @@ function updateSyncStatusBadge(status) {
 
 // === PHASE 9: AI REMIX GENERATOR ===
 async function remixCurrentPattern() {
-  if (!anthropicApiKey) {
-    alert('Set Claude API key first (☁️ Cloud Sync settings)');
+  if (!aiProxyAvailable()) {
+    alert('Der geschützte KI-Dienst ist in dieser Demo nicht verfügbar.');
     return;
   }
 
@@ -9718,10 +9584,11 @@ async function remixCurrentPattern() {
     const remixPrompt = buildRemixPrompt(prompt, strategy, preserveLength);
 
     // Call Claude API
-    const response = await fetch('https://api.anthropic.com/v1/messages', {
+    const response = await fetch('/api/ai/messages', {
       method: 'POST',
+      credentials: 'same-origin',
+      redirect: 'error',
       headers: {
-        'x-api-key': anthropicApiKey,
         'content-type': 'application/json',
       },
       body: JSON.stringify({
@@ -10430,11 +10297,7 @@ function toggleVideoExportVisualizer(analyzer) {
 
     <hr style="border:none;border-top:1px solid var(--border);margin:16px 0">
 
-    <div style="margin-bottom:12px">
-      <label style="display:block;font-size:11px;color:var(--text-dim);margin-bottom:4px">Claude API Key (for AI pattern generation)</label>
-      <input id="anthropicApiKeyInput" type="password" placeholder="sk-ant-..." style="width:100%;padding:8px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border);border-radius:4px;font-size:11px;font-family:monospace">
-      <p style="color:var(--text-dim);font-size:9px;margin-top:4px">Get at console.anthropic.com</p>
-    </div>
+    <p>KI-Prompts sind nur über den geschützten Serverdienst verfügbar. Keine API-Schlüssel im Browser.</p>
 
     <div style="display:flex;gap:8px;margin-bottom:16px">
       <button class="ai-pat-btn" data-on-click="testCloudConnection" style="flex:1;padding:8px">Cloud-Status prüfen</button>

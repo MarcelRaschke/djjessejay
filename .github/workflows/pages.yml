@@ -24,6 +24,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Verify v7 vendor redistribution evidence
+        run: python .github/ivdj-v7/vendor-release.py
+
       - name: Stage site
         run: |
           mkdir -p _site
@@ -92,6 +95,11 @@ jobs:
           </html>
           HTML
           } > _site/index.html
+
+      - name: Build and verify vendored v7 runtime
+        run: |
+          python .github/ivdj-v7/vendor.py --fetch --out _site/ivdj-v7/vendor
+          python .github/ivdj-v7/vendor.py --verify --out _site/ivdj-v7/vendor
 
       - uses: actions/configure-pages@v5
 
