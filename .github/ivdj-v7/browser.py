@@ -70,8 +70,8 @@ def check_modules(page, fixture):
     assert page.evaluate("grid.kick.flatMap((step, i) => step.active ? [i] : [])") == [0, 6, 10]
     page.locator("#aiPrompt").fill("progressive house")
     page.locator("button[data-on-click='generatePatternFromPrompt']").click()
-    expect(page.locator("#aiStatus")).to_contain_text("Claude-API-Schlüssel")
-    report("musicgen", "Vorlagen verändern den Sequencer, externer Prompt-Pfad ohne Schlüssel nicht ausgeführt")
+    expect(page.locator("#aiStatus")).to_contain_text("geschützte KI-Dienst")
+    report("musicgen", "Vorlagen verändern den Sequencer, Pages-Demo sendet keine KI-Anfrage")
 
     page.locator("#playBtn").click()
     page.wait_for_function("isPlaying && audioCtx.state === 'running' && currentStep >= 0", timeout=5000)

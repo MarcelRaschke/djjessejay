@@ -9,10 +9,12 @@ on:
   pull_request:
     paths:
       - 'ivdj-v7/**'
+      - '.github/ivdj-v7/**'
       - '.github/workflows/integration.yml'
   push:
     paths:
       - 'ivdj-v7/**'
+      - '.github/ivdj-v7/**'
       - '.github/workflows/integration.yml'
   workflow_dispatch:
 

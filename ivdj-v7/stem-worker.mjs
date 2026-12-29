@@ -1,6 +1,6 @@
 import { encodeWav, peakScale, segmentSamples, separate } from './stem-core.mjs';
 
-const runtime = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.26.0/dist/';
+const runtime = new URL('./vendor/onnx/', import.meta.url).href;
 const model = 'https://huggingface.co/StemSplitio/htdemucs-onnx/resolve/d54ed9eb60e258ea82131c6ee14578628816456a/htdemucs_fp16weights.onnx';
 const modelSize = 165612636;
 const modelHash = 'd05c269d0178d2a72ad484b10b11dd370193fc923201c3b27a99f848745db70a';
