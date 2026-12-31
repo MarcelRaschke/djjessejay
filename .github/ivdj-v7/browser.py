@@ -66,6 +66,7 @@ def check_modules(page, fixture):
     page.get_by_role("button", name="Beat Architekt", exact=True).click()
     page.get_by_role("button", name="Four-on-Floor", exact=True).click()
     assert page.evaluate("grid.kick.flatMap((step, i) => step.active ? [i] : [])") == [0, 4, 8, 12]
+    expect(page.locator(".ba-cell.kick.active")).to_have_count(4)
     page.get_by_role("button", name="Breakbeat", exact=True).click()
     assert page.evaluate("grid.kick.flatMap((step, i) => step.active ? [i] : [])") == [0, 6, 10]
     page.locator("#aiPrompt").fill("progressive house")
