@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: '22'
       - run: node --test .github/ivdj-v7/readiness.test.mjs
@@ -37,7 +37,7 @@ jobs:
           fi
           mv ivdj-v7/vendor/core/ffmpeg-core.wasm.removed ivdj-v7/vendor/core/ffmpeg-core.wasm
           python .github/ivdj-v7/vendor.py --verify --out ivdj-v7/vendor
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: '22'
       - run: node --test .github/ivdj-v7/vendor-core.test.mjs
