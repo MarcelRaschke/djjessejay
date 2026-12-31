@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import { EXPERTS, KEYS, TRACKS as PARTS, TRACK_NAMES, generate, getExpert, keyFromCamelot, stepTime, toMidi } from './moe-core.mjs';
+import { EXPERTS, KEYS, TRACKS as PARTS, TRACK_NAMES, catchUp, generate, getExpert, keyFromCamelot, stepTime, toMidi } from './moe-core.mjs';
 import { encodeWav, peakScale, sampleRate } from './stem-core.mjs';
 
 const byId = id => document.getElementById('moe-' + id);
@@ -125,6 +125,7 @@ async function start() {
   const schedule = () => {
     // Im Hintergrund drosselt der Browser Timer, darum weiter vorausplanen.
     const horizon = context.currentTime + (document.hidden ? 1.5 : .12);
+    Object.assign(state, catchUp(state, context.currentTime, 15 / pattern.bpm));
     while (state.next < horizon) {
       const step = state.count % pattern.steps;
       const length = 15 / pattern.bpm;
@@ -348,15 +349,15 @@ function restore() {
   } catch { /* nichts Brauchbares gespeichert */ }
 }
 
-function download(data, type, extension) {
+function download(data, type, extension, source) {
   const url = URL.createObjectURL(new Blob([data], { type }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = fileName(extension);
+  link.download = fileName(extension, source);
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
-const fileName = extension => `moe-take-${pattern.take}-${pattern.bpm}bpm-${pattern.key.camelot}.${extension}`;
+const fileName = (extension, source) => `moe-take-${source.take}-${source.bpm}bpm-${source.key.camelot}.${extension}`;
 
 // === Übergabe an den Beat Architekt ===
 const studioReady = () => typeof grid !== 'undefined' && typeof undoStack !== 'undefined' && typeof renderGrid === 'function';
@@ -413,7 +414,7 @@ byId('reset').addEventListener('click', () => {
   mutes.clear();
   update();
 });
-byId('midi').addEventListener('click', () => download(toMidi(pattern), 'audio/midi', 'mid'));
+byId('midi').addEventListener('click', () => download(toMidi(pattern), 'audio/midi', 'mid', pattern));
 byId('wav').addEventListener('click', async event => {
   const button = event.currentTarget;
   const source = pattern;
@@ -421,7 +422,7 @@ byId('wav').addEventListener('click', async event => {
   say('WAV wird gerechnet …');
   try {
     const wav = await renderWav(source);
-    await download(wav, 'audio/wav', 'wav');
+    await download(wav, 'audio/wav', 'wav', source);
     say(`WAV bereit: 4 Takte, ${source.bpm} BPM, 44,1 kHz, 24 Bit, nahtloser Loop.`);
   } catch (error) {
     say('WAV fehlgeschlagen: ' + error.message);

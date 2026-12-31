@@ -65,13 +65,16 @@ def check_moe(page):
     page.locator("#moe-play").click()
     with tempfile.TemporaryDirectory() as folder:
         with page.expect_download() as download:
-            page.locator("#moe-wav").click()
+            # Take wechselt, während gerechnet wird: Der Name muss zum gerechneten Take passen.
+            page.evaluate("() => { document.getElementById('moe-wav').click(); document.getElementById('moe-next').click(); }")
+        assert download.value.suggested_filename.startswith("moe-take-1-128bpm-")
         path = Path(folder) / "loop.wav"
         download.value.save_as(path)
         with wave.open(str(path)) as audio:
             assert (audio.getnchannels(), audio.getsampwidth(), audio.getframerate()) == (2, 3, RATE)
             assert audio.getnframes() == round(64 * 15 / 128 * RATE)
             assert any(audio.readframes(RATE))
+    page.locator("#moe-prev").click()
 
     page.select_option("#moe-bars-count", "2")
     before, expected = page.evaluate(totals), page.evaluate(lit)

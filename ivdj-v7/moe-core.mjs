@@ -180,14 +180,15 @@ const softmax = logits => {
 
 /**
  * Router. Liefert je Spur höchstens k Experten mit Gewichten, die zusammen 1 ergeben.
- * pins: immer aktiv. mutes: nie aktiv.
+ * pins: immer aktiv, auch wenn es mehr als k sind. mutes: nie aktiv.
  */
 export function route(prompt, { k = 3, pins = [], mutes = [] } = {}) {
   const parsed = typeof prompt === 'string' ? parsePrompt(prompt) : prompt;
   const pinned = new Set(pins);
   const available = EXPERTS.filter(({ id }) => !mutes.includes(id) && (pinned.has(id) || !parsed.banned.has(id)));
   if (!available.length) throw new Error('Mindestens ein Experte muss offen bleiben.');
-  const limit = Math.max(1, Math.min(Math.round(k), available.length));
+  const fixed = available.filter(({ id }) => pinned.has(id)).length;
+  const limit = Math.max(1, fixed, Math.min(Math.round(k), available.length));
   const words = new Map(EXPERTS.map(({ id }) => [id, []]));
   const base = new Map(available.map(({ id, prior }) => [id, prior + (pinned.has(id) ? 3 : 0)]));
   for (const hit of parsed.hits) {
@@ -300,6 +301,12 @@ export function generate({ prompt = '', bars = 1, k = 3, variation = .35, densit
 
 /** Zeitpunkt eines Schritts in Sechzehnteln, gleiche Formel wie der Sequencer im Beat Architekt (100 % = Viertelschritt). */
 export const stepTime = (step, swing) => step + (step % 2 ? swing / 400 : 0);
+
+/** Überspringt Schritte, deren Zeitpunkt schon vorbei ist, statt sie nach einer Pause alle auf einmal zu spielen. */
+export function catchUp({ next, count }, now, length) {
+  const late = Math.max(0, Math.ceil((now - next) / length));
+  return { next: next + late * length, count: count + late };
+}
 
 const DRUM_NOTES = { kick: 36, snare: 38, clap: 39, hihat: 42, fx: 49, perc: 63, shaker: 70 };
 
