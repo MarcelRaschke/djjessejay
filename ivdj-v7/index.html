@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-EVv1ORugPJdiPj74RlQuuuOtC74FQFK00NbWsp6O30s=' 'sha256-a+Q/4PcnLiJ0KsuFvmMJF7oVigocOSyhdwl/5Ly73eQ='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-122lDiCQ6Oko2Mbdqa65bvTzTFgQx44jeB3Hk+QFo9s=' 'sha256-a+Q/4PcnLiJ0KsuFvmMJF7oVigocOSyhdwl/5Ly73eQ='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>iVDJ v7+ — Blue Dimension Studio</title>
 <link rel="icon" type="image/png" href="../ivdj-v6/assets/djjj-favicon.png">
 <style>
@@ -457,9 +457,9 @@ body::before {
 }
 .ba-grid {
   display: grid;
-  grid-template-columns: 100px repeat(16, 1fr);
+  grid-template-columns: 100px repeat(var(--ba-steps, 16), 1fr);
   gap: 3px;
-  min-width: 700px;
+  min-width: max(700px, calc(100px + var(--ba-steps, 16) * 28px));
 }
 .ba-label {
   font-family: 'JetBrains Mono', monospace;
@@ -617,7 +617,7 @@ body::before {
   .hero-stats { gap: 20px; }
   .hero-stat .num { font-size: 24px; }
   .feature-grid { grid-template-columns: 1fr; }
-  .ba-grid { min-width: 600px; }
+  .ba-grid { min-width: max(600px, calc(100px + var(--ba-steps, 16) * 28px)); }
 }
 </style>
 <link rel="stylesheet" href="studio.css">
@@ -691,6 +691,7 @@ body::before {
   <nav class="header-nav" aria-label="Studionavigation">
     <button type="button" class="nav-btn active" data-panel="overview" aria-current="page">Studio</button>
     <button type="button" class="nav-btn" data-panel="features">Module</button>
+    <button type="button" class="nav-btn" data-panel="moe">MoE Generator</button>
     <button type="button" class="nav-btn" data-panel="beat">Beat Architekt</button>
     <button type="button" class="nav-btn" data-panel="arch">Architektur</button>
   </nav>
@@ -795,6 +796,70 @@ body::before {
       <p class="subtitle">Funktionsstand und Ergebnisse der Chromium-Laufzeitprüfung</p>
     </div>
     <div class="feature-grid" id="features-grid"></div>
+  </div>
+
+  <!-- MOE GENERATOR PANEL -->
+  <div id="panel-moe" class="panel">
+    <div class="moe" id="ivdj-moe">
+      <header class="moe-head">
+        <h1>MoE Generator</h1>
+        <p>Beschreibe den Groove. Ein Router wählt für jede Spur die passenden Stil-Experten und mischt ihre Patterns.</p>
+      </header>
+
+      <section class="studio-card moe-brief" aria-label="Beschreibung">
+        <label for="moe-prompt">Was soll laufen?</label>
+        <textarea id="moe-prompt" rows="2" maxlength="300" spellcheck="false">Techno-Kick mit Afro-Percussion und Deep-House-Bass, 124 BPM</textarea>
+        <div id="moe-examples" class="studio-actions" role="group" aria-label="Beispiele"></div>
+      </section>
+
+      <section class="studio-card moe-board" aria-label="Erzeugtes Pattern">
+        <div class="moe-transport">
+          <button id="moe-play" type="button" class="studio-primary" aria-pressed="false">Vorhören</button>
+          <div class="moe-take" role="group" aria-label="Take wählen">
+            <button id="moe-prev" type="button" aria-label="Vorheriger Take">‹</button>
+            <output id="moe-take">Take 1</output>
+            <button id="moe-next" type="button">Neuer Take</button>
+          </div>
+          <p id="moe-facts" class="moe-facts"></p>
+        </div>
+        <div id="moe-bars" class="moe-bars"></div>
+        <p id="moe-detail" class="moe-detail" aria-live="polite"></p>
+        <div class="studio-actions">
+          <button id="moe-send" type="button" class="studio-primary" hidden>In den Beat Architekt</button>
+          <button id="moe-wav" type="button">WAV, 4 Takte</button>
+          <button id="moe-midi" type="button">MIDI</button>
+        </div>
+        <p id="moe-status" class="studio-status" role="status"></p>
+      </section>
+
+      <section class="studio-card moe-router" aria-labelledby="moe-router-title">
+        <h2 id="moe-router-title">Router</h2>
+        <p id="moe-reason"></p>
+        <ul id="moe-experts"></ul>
+      </section>
+
+      <section class="studio-card moe-mix" aria-labelledby="moe-mix-title">
+        <h2 id="moe-mix-title">Mischung</h2>
+        <label for="moe-k">Experten je Spur <output id="moe-k-out" for="moe-k"></output></label>
+        <input id="moe-k" type="range" min="1" max="4" step="1" value="3">
+        <label for="moe-variation">Variation <output id="moe-variation-out" for="moe-variation"></output></label>
+        <input id="moe-variation" type="range" min="0" max="100" step="5" value="35">
+        <label for="moe-density">Dichte <output id="moe-density-out" for="moe-density"></output></label>
+        <input id="moe-density" type="range" min="-100" max="100" step="10" value="0">
+        <div class="moe-fields">
+          <label for="moe-bars-count">Länge
+            <select id="moe-bars-count"><option value="1">1 Takt</option><option value="2">2 Takte</option></select>
+          </label>
+          <label for="moe-key">Tonart Bass
+            <select id="moe-key"><option value="">aus dem Text</option></select>
+          </label>
+          <label for="moe-bpm">Tempo
+            <input id="moe-bpm" type="number" min="60" max="180" step="1" inputmode="numeric" placeholder="auto">
+          </label>
+        </div>
+        <button id="moe-reset" type="button">Mischung zurücksetzen</button>
+      </section>
+    </div>
   </div>
 
   <!-- BEAT ARCHITEKT PANEL -->
@@ -4235,8 +4300,10 @@ function renderGrid(forceFullRender = false) {
   // Phase 15d: Incremental rendering with dirty flag system
   const beatGrid = document.getElementById('beatGrid');
 
-  if (forceFullRender || renderState.gridCells.size === 0) {
-    // Full render only on initial setup or forced update
+  beatGrid.parentElement.style.setProperty('--ba-steps', STEPS);
+
+  if (forceFullRender || renderState.gridCells.size !== TRACKS.length * STEPS) {
+    // Full render on initial setup, forced update or changed step length
     beatGrid.innerHTML = '';
     renderState.gridCells.clear();
     renderState.dirtyGrid.clear();
@@ -4268,7 +4335,10 @@ function renderGrid(forceFullRender = false) {
 
     beatGrid.appendChild(fragment);
   } else {
-    // Phase 15d: Incremental update - only modified cells
+    // Callers replace whole rows (presets, undo, import), so every cell is synced
+    TRACKS.forEach(t => {
+      for (let s = 0; s < STEPS; s++) renderState.dirtyGrid.add(`${t.key}:${s}`);
+    });
     applyDirtyCells();
   }
 
@@ -15398,5 +15468,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
 <script type="module" src="mixer.mjs"></script>
 <script type="module" src="stem-ui.mjs"></script>
+<script type="module" src="moe-ui.mjs"></script>
 </body>
 </html>
