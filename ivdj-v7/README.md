@@ -6,12 +6,24 @@ Der Mixer spielt zwei lokale Dateien über einen Equal-Power-Crossfader ab. Die 
 
 Die Stem-Trennung lädt [HT-Demucs](https://huggingface.co/StemSplitio/htdemucs-onnx/tree/d54ed9eb60e258ea82131c6ee14578628816456a) (MIT, 166 MB) und [ONNX Runtime Web 1.26.0](https://www.npmjs.com/package/onnxruntime-web/v/1.26.0) (MIT). Ein Web Worker prüft den Modell-Hash und führt die Inferenz auf WASM aus. Die eingelesenen Dateien bleiben auf dem Gerät. Die Ausgabe umfasst vier gleich lange Stereo-WAVs mit 44,1 kHz und 24 Bit. Die Eingabegrenzen liegen bei 30 Sekunden, 32 MiB und höchstens zwei Kanälen. Falls ein Stem sonst clippen würde, bekommen alle vier Ausgaben dieselbe Pegelabsenkung.
 
+## MoE Generator
+
+Der Reiter «MoE Generator» macht aus einer Beschreibung ein Pattern für die acht Spuren des Beat Architekt. Zehn Stil-Experten (House, Deep House, Progressive, Techno, Minimal, Electro, Breakbeat, Drum & Bass, Afro House, Trance) schlagen pro Sechzehntel eine Trefferwahrscheinlichkeit vor. Ein Router vergibt je Spur Gewichte aus den Stichwörtern (Softmax), behält die stärksten 1 bis 4 und mischt deren Wahrscheinlichkeiten. «Techno-Kick mit Afro-Percussion» gewichtet deshalb Kick und Perc verschieden.
+
+- Router und Experten sind von Hand gesetzte Regeln, kein trainiertes Netz. Das Modul ruft keinen KI-Dienst und kein fremdes Ziel auf.
+- Gleicher Text, gleiche Mischung und gleiche Take-Nummer ergeben immer dasselbe Pattern.
+- Erkannt werden auch Tempo («124 BPM»), Tonart («8A», «F-Moll», «F# minor»), Dichte, Swing und Ausschlüsse («ohne Clap», «kein Techno»).
+- «In den Beat Architekt» überschreibt Raster, Tempo, Swing und Länge. Ein einziges Ctrl+Z stellt den alten Stand her.
+- Die Basstöne stecken nur im Vorhören, im WAV und im MIDI. Der Sequencer im Beat Architekt spielt Bass auf fester Tonhöhe.
+
+`moe-core.mjs` enthält Router, Mischung und MIDI ohne DOM, `moe-ui.mjs` die Oberfläche und den Klang.
+
 Im Modulregister stehen die Prüfungen und Grenzen der 13 Module. Android-Hardware, audiovisuelle Latenz und Trennqualität mit Musikmaterial sind noch zu prüfen.
 
 ## Prüfungen
 
 ```sh
-node --test .github/ivdj-v7/stem-core.test.mjs
+node --test .github/ivdj-v7/stem-core.test.mjs .github/ivdj-v7/moe-core.test.mjs
 python -m pip install playwright
 python -m playwright install chromium
 python .github/ivdj-v7/browser.py --model

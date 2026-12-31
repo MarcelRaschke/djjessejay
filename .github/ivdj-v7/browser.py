@@ -44,6 +44,48 @@ def report(module, message):
     print(f"{module}: {message}", flush=True)
 
 
+def check_moe(page):
+    """MoE Generator: Text zu Pattern, Wiederholbarkeit, Übergabe, ein Schritt zurück."""
+    lit = "document.querySelectorAll('.moe-cell.on').length"
+    totals = "() => [STEPS, bpm, TRACKS.reduce((n, t) => n + grid[t.key].filter(c => c.active).length, 0)]"
+    page.get_by_role("button", name="MoE Generator", exact=True).click()
+    page.locator("#moe-prompt").fill("Techno-Kick mit Afro-Percussion, ohne Clap, 128 BPM <img src=x onerror=alert(1)>")
+    expect(page.locator("#moe-facts")).to_contain_text("128 BPM")
+    assert page.locator(".moe-cell.on[data-part='clap']").count() == 0
+    assert page.locator("#ivdj-moe img").count() == 0
+    snapshot = "[...document.querySelectorAll('.moe-cell')].map(c => +c.classList.contains('on')).join('')"
+    first = page.evaluate(snapshot)
+    page.locator("#moe-next").click()
+    assert page.evaluate(snapshot) != first
+    page.locator("#moe-prev").click()
+    assert page.evaluate(snapshot) == first
+
+    page.locator("#moe-play").click()
+    expect(page.locator(".moe-cell.now")).to_have_count(8)
+    page.locator("#moe-play").click()
+    with tempfile.TemporaryDirectory() as folder:
+        with page.expect_download() as download:
+            page.locator("#moe-wav").click()
+        path = Path(folder) / "loop.wav"
+        download.value.save_as(path)
+        with wave.open(str(path)) as audio:
+            assert (audio.getnchannels(), audio.getsampwidth(), audio.getframerate()) == (2, 3, RATE)
+            assert audio.getnframes() == round(64 * 15 / 128 * RATE)
+            assert any(audio.readframes(RATE))
+
+    page.select_option("#moe-bars-count", "2")
+    before, expected = page.evaluate(totals), page.evaluate(lit)
+    page.locator("#moe-send").click()
+    assert page.evaluate(totals) == [32, 128, expected]
+    assert page.locator(".ba-cell").count() == 256
+    assert page.locator(".ba-cell.active").count() == expected
+    page.keyboard.press("Control+z")
+    assert page.evaluate(totals) == before
+    assert page.locator(".ba-cell.active").count() == before[2]
+    page.get_by_role("button", name="Studio", exact=True).click()
+    report("moe", "Text zu Pattern, Take wiederholbar, WAV-Loop exakt, Übergabe und Rückgängig geprüft")
+
+
 def check_modules(page, fixture):
     page.get_by_role("button", name="Module", exact=True).click()
     cards = page.locator("#features-grid details")
@@ -207,15 +249,16 @@ def main():
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(url, wait_until="domcontentloaded")
         check_modules(page, fixture)
+        check_moe(page)
         check_stems(page, fixture, temp, args.model)
         assert not errors, errors
 
         mobile = browser.new_page(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
         mobile.goto(url, wait_until="domcontentloaded")
-        for tab in ("Studio", "Module", "Beat Architekt", "Architektur"):
+        for tab in ("Studio", "Module", "MoE Generator", "Beat Architekt", "Architektur"):
             mobile.get_by_role("button", name=tab, exact=True).click()
             assert mobile.evaluate("document.documentElement.scrollWidth === window.innerWidth"), tab
-        report("mobile-layout", "390 px, alle vier Ansichten, reduzierte Bewegung")
+        report("mobile-layout", "390 px, alle fünf Ansichten, reduzierte Bewegung")
         browser.close()
     server.shutdown()
 
