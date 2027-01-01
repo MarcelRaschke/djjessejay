@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { EXPERTS, KEYS, TRACKS, generate, keyFromCamelot, parsePrompt, route, stepTime, toMidi } from '../../ivdj-v7/moe-core.mjs';
+import { EXPERTS, KEYS, TRACKS, catchUp, generate, keyFromCamelot, parsePrompt, route, stepTime, toMidi } from '../../ivdj-v7/moe-core.mjs';
 
 const hits = (pattern, track) => pattern.tracks[track].flatMap((cell, step) => cell.on ? [step] : []);
 const print = pattern => TRACKS.map(track => hits(pattern, track).join()).join('|');
@@ -58,6 +58,9 @@ test('pins and mutes override the text; muting everything is refused', () => {
   const pinned = route('Techno', { k: 2, pins: ['trance'], mutes: ['techno'] });
   assert.ok(pinned.share.trance > 0);
   assert.equal(pinned.share.techno, 0);
+  const crowded = route('Techno', { k: 1, pins: ['house', 'deep', 'afro'] });
+  assert.ok(['house', 'deep', 'afro'].every(id => crowded.share[id] > 0), 'mehr Feste als k');
+  assert.equal(crowded.gates.kick.length, 3);
   assert.throws(() => route('House', { mutes: EXPERTS.map(({ id }) => id) }), /Mindestens ein Experte/);
 });
 
@@ -87,6 +90,13 @@ test('density moves hits up and down; far tempi are not averaged', () => {
   assert.ok(count(-.8) < count(0) && count(0) < count(.8));
   const { bpm } = generate({ prompt: 'Drum and Bass und House' });
   assert.ok(bpm > 165 || bpm < 130, String(bpm));
+});
+
+test('scheduler skips missed steps after a pause and keeps the beat grid', () => {
+  assert.deepEqual(catchUp({ next: 10.1, count: 5 }, 10, .125), { next: 10.1, count: 5 });
+  const { next, count } = catchUp({ next: 0, count: 0 }, 60.01, .125);
+  assert.equal(count, 481);
+  assert.ok(next >= 60.01 && next - 60.01 < .125 && Math.abs(next / .125 - count) < 1e-9);
 });
 
 test('camelot table is complete and unique', () => {
