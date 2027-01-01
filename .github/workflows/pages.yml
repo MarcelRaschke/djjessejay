@@ -24,9 +24,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Verify v7 vendor redistribution evidence
-        run: python .github/ivdj-v7/vendor-release.py
-
       - name: Stage site
         run: |
           mkdir -p _site
@@ -96,10 +93,15 @@ jobs:
           HTML
           } > _site/index.html
 
-      - name: Build and verify vendored v7 runtime
+      # Oeffentliche Demo ohne FFmpeg: fuer den GPL-Kern fehlt der Quell- und Lizenznachweis.
+      - name: Build and verify vendored v7 runtime (pages profile, no FFmpeg)
         run: |
-          python .github/ivdj-v7/vendor.py --fetch --out _site/ivdj-v7/vendor
-          python .github/ivdj-v7/vendor.py --verify --out _site/ivdj-v7/vendor
+          python .github/ivdj-v7/vendor.py --profile pages --fetch --out _site/ivdj-v7/vendor
+          python .github/ivdj-v7/vendor.py --profile pages --verify --out _site/ivdj-v7/vendor
+
+      # Prueft das fertige Verzeichnis. Liegt doch FFmpeg darin, gilt wieder die volle Nachweispflicht.
+      - name: Verify redistribution of the staged site
+        run: python .github/ivdj-v7/vendor-release.py --site _site
 
       - uses: actions/configure-pages@v5
 

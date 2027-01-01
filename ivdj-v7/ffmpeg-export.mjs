@@ -31,9 +31,19 @@ export function pcmWav(buffer) {
   return wav;
 }
 
+/** Die öffentliche Demo wird ohne FFmpeg gebaut. Das Manifest des Builds sagt, was wirklich dabei ist. */
+async function requireCodecs() {
+  const response = await fetch(new URL('./vendor/manifest.json', import.meta.url));
+  const manifest = response.ok ? await response.json() : { files: {} };
+  if (!Object.hasOwn(manifest.files, 'core/ffmpeg-core.wasm')) {
+    throw new Error('MP3, AAC, AIFF und Opus sind in dieser Demo nicht enthalten. WAV geht.');
+  }
+}
+
 export async function encodeAudioBuffer(buffer, format, bitrate = 320) {
   if (format === 'wav') return new Blob([pcmWav(buffer)],{ type:'audio/wav' });
   if (!Object.hasOwn(types,format)) throw new Error('Audioformat nicht unterstützt.');
+  await requireCodecs();
   const [codec,mime,ext]=types[format];
   const input=pcmWav(buffer);
   let ffmpeg;
