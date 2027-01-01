@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tesserakt 5D — Leiterbahnen weichen voreinander aus</title>
+<style>
+  :root {
+    --bg: #05060a;
+    --cyan: #00f0ff;
+    --hud: rgba(0, 240, 255, 0.85);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%; height: 100%;
+    background: var(--bg);
+    overflow: hidden;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .scanlines {
+    position: fixed; inset: 0; pointer-events: none; z-index: 3;
+    background: repeating-linear-gradient(
+      to bottom,
+      rgba(255,255,255,0.03) 0px,
+      rgba(255,255,255,0.03) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+    mix-blend-mode: overlay;
+  }
+  .vignette {
+    position: fixed; inset: 0; pointer-events: none; z-index: 4;
+    background: radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,0.8) 100%);
+  }
+  .hud {
+    position: fixed; z-index: 5; color: var(--hud);
+    text-transform: uppercase; letter-spacing: 0.35em;
+    text-shadow: 0 0 8px rgba(0,240,255,0.6);
+    user-select: none; pointer-events: none;
+  }
+  #hud-title { top: 22px; left: 26px; font-size: 14px; }
+  #hud-sub { top: 46px; left: 26px; opacity: 0.65; font-size: 10px; }
+  #hud-dims { top: 22px; right: 26px; text-align: right; font-size: 10px; line-height: 1.9; }
+  #hud-foot { bottom: 20px; left: 26px; opacity: 0.5; font-size: 10px; }
+  @media (prefers-reduced-motion: reduce) {
+    .scanlines { display: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div class="scanlines"></div>
+<div class="vignette"></div>
+<div class="hud" id="hud-title">Tesserakt 5D</div>
+<div class="hud" id="hud-sub">Leiterplatten-Bahnen weichen in 5 Dimensionen voreinander aus</div>
+<div class="hud" id="hud-dims">D1 Krongold-Dash &middot; D2 Cyan &middot; D3 Gr&uuml;n &middot; D4 Pink &middot; D5 Violett</div>
+<div class="hud" id="hud-foot">penteract wireframe &middot; 32 knoten &middot; 80 bahnen &middot; canvas &middot; rAF</div>
+<script>
+"use strict";
+(function () {
+  var canvas = document.getElementById("scene");
+  var ctx = canvas.getContext("2d");
+  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  var DIMS = [
+    { name: "D1", color: "#ffd319", dash: [14, 4, 4, 4] },
+    { name: "D2", color: "#00f0ff", dash: [] },
+    { name: "D3", color: "#39ff6a", dash: [4, 4] },
+    { name: "D4", color: "#ff2e88", dash: [10, 6] },
+    { name: "D5", color: "#8b5bff", dash: [2, 6] }
+  ];
+
+  var W = 0, H = 0, DPR = 1;
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.floor(W * DPR);
+    canvas.height = Math.floor(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  var NDIM = 5;
+  var verts = [];
+  var edges = [];
+  (function build() {
+    var total = 1 << NDIM;
+    for (var i = 0; i < total; i++) {
+      var v = [];
+      for (var d = 0; d < NDIM; d++) v.push((i >> d) & 1 ? 1 : -1);
+      verts.push(v);
+    }
+    for (var a = 0; a < total; a++) {
+      for (var b = a + 1; b < total; b++) {
+        var diff = -1, count = 0;
+        for (var d2 = 0; d2 < NDIM; d2++) {
+          if (verts[a][d2] !== verts[b][d2]) { diff = d2; count++; }
+        }
+        if (count === 1) edges.push({ a: a, b: b, dim: diff });
+      }
+    }
+  })();
+
+  var PLANES = [[0,1],[2,3],[0,4],[1,2],[3,4],[0,2]];
+  var ANGLES = [0.6, 0.9, 0.4, 1.1, 0.7, 0.5];
+  var SPEEDS = [0.21, 0.13, 0.17, 0.11, 0.15, 0.09];
+
+  function project(v, t) {
+    var p = v.slice();
+    for (var k = 0; k < PLANES.length; k++) {
+      var i = PLANES[k][0], j = PLANES[k][1];
+      var ang = ANGLES[k] + t * SPEEDS[k];
+      var c = Math.cos(ang), s = Math.sin(ang);
+      var pi = p[i], pj = p[j];
+      p[i] = pi * c - pj * s;
+      p[j] = pi * s + pj * c;
+    }
+    var persp = 3.4;
+    for (var d = NDIM - 1; d >= 2; d--) {
+      var s = persp / (persp - p[d]);
+      for (var m = 0; m <= d; m++) p[m] *= s;
+      p.length = d;
+    }
+    var scale = Math.min(W, H) * 0.30;
+    return { x: W / 2 + p[0] * scale, y: H / 2 + p[1] * scale, depth: v[4] * 0.5 + v[3] * 0.3 + v[2] * 0.2 };
+  }
+
+  function draw(t) {
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = "#05060a";
+    ctx.fillRect(0, 0, W, H);
+
+    var proj = [];
+    for (var i = 0; i < verts.length; i++) proj.push(project(verts[i], t));
+
+    for (var e = 0; e < edges.length; e++) {
+      var ed = edges[e];
+      var dim = DIMS[ed.dim];
+      var A = proj[ed.a], B = proj[ed.b];
+      var mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2;
+      var dx = B.x - A.x, dy = B.y - A.y;
+      var len = Math.max(Math.sqrt(dx * dx + dy * dy), 1);
+      var nx = -dy / len, ny = dx / len;
+      var sway = Math.sin(t * 1.4 + e * 0.7) * 10 + Math.sin(t * 0.6 + e) * 6;
+      var cx = mx + nx * sway, cy = my + ny * sway;
+      ctx.save();
+      ctx.strokeStyle = dim.color;
+      ctx.globalAlpha = 0.55 + 0.45 * ((A.depth + B.depth) / 2 + 1) / 2;
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash(dim.dash);
+      ctx.shadowColor = dim.color;
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.moveTo(A.x, A.y);
+      ctx.quadraticCurveTo(cx, cy, B.x, B.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    for (var n = 0; n < proj.length; n++) {
+      var P = proj[n];
+      var dim = DIMS[n % NDIM];
+      ctx.save();
+      ctx.fillStyle = dim.color;
+      ctx.shadowColor = dim.color;
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.arc(P.x, P.y, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.globalAlpha = 0.75;
+    ctx.fillStyle = "#00f0ff";
+    ctx.shadowColor = "#00f0ff";
+    ctx.shadowBlur = 14;
+    ctx.font = "16px ui-monospace, monospace";
+    ctx.textAlign = "right";
+    ctx.fillText("@®†", W - 26, H - 20);
+    ctx.restore();
+
+    ctx.save();
+    ctx.globalAlpha = 0.05 + Math.max(0, Math.sin(t * 2.2)) * 0.04;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, (t * 40) % (H + 200) - 100, W, 2);
+    ctx.restore();
+  }
+
+  function frame() {
+    draw(performance.now() / 1000);
+  }
+
+  if (reduced) {
+    frame();
+  } else {
+    (function loop() {
+      frame();
+      requestAnimationFrame(loop);
+    })();
+  }
+})();
+</script>
+</body>
+</html>
