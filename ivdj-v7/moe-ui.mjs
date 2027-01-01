@@ -397,11 +397,20 @@ fields.key.append(...KEYS.map(key => {
   option.value = key.camelot;
   return option;
 }));
-let typing;
+// Nur Tippen wird gebündelt. Wer vorher schon abspielt, sichert oder übergibt, bekommt den aktuellen Text.
+let typing = 0;
+const settle = () => {
+  if (!typing) return;
+  clearTimeout(typing);
+  typing = 0;
+  update();
+};
 for (const field of Object.values(fields)) field.addEventListener('input', () => {
   clearTimeout(typing);
-  typing = setTimeout(update, field === fields.prompt ? 250 : 0);
+  typing = setTimeout(settle, 250);
+  if (field !== fields.prompt) settle();
 });
+for (const id of ['play', 'midi', 'wav', 'send']) byId(id).addEventListener('click', settle, true);
 byId('play').addEventListener('click', () => {
   if (player) stop();
   else start().catch(error => say('Wiedergabe fehlgeschlagen: ' + error.message));

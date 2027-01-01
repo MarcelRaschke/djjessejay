@@ -76,6 +76,20 @@ def check_moe(page):
             assert any(audio.readframes(RATE))
     page.locator("#moe-prev").click()
 
+    # Text ändern und im selben Moment abspielen: Es zählt der neue Text, nicht der vor der Tipp-Pause.
+    tempo = page.evaluate("""() => {
+        const text = document.getElementById('moe-prompt'), play = document.getElementById('moe-play'), old = text.value;
+        const type = value => { text.value = value; text.dispatchEvent(new Event('input', { bubbles: true })); };
+        type('House, 90 BPM'); play.click();
+        const shown = document.getElementById('moe-facts').textContent;
+        type(old); play.click();
+        return shown;
+    }""")
+    assert tempo.startswith("90 BPM"), tempo
+    expect(page.locator("#moe-play")).to_have_text("Stopp")
+    page.locator("#moe-play").click()
+    expect(page.locator("#moe-facts")).to_contain_text("128 BPM")
+
     page.select_option("#moe-bars-count", "2")
     before, expected = page.evaluate(totals), page.evaluate(lit)
     page.locator("#moe-send").click()
